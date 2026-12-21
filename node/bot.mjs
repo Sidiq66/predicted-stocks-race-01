@@ -110,6 +110,14 @@ async function main() {
   const remaining = plan.filter((p) => !seen.has(p.clientOrderId) && !state.placed[p.clientOrderId]);
   console.log(`already placed: ${plan.length - remaining.length}/${plan.length}; remaining: ${remaining.length}`);
 
+  if (args.has('--verify')) {
+    const fills = await apiJson(baseUrl, apiKey, '/v1/fills?limit=200').catch(() => ({ items: [] }));
+    const stockFills = (fills.items ?? []).filter((f) => (f.asset_class ?? 'stock') === 'stock');
+    const tagged = (existing.items ?? []).filter((o) => String(o.client_order_id ?? '').startsWith(`mf1.${commit8}.`));
+    console.log(`verify: tagged_orders=${tagged.length} stock_fills=${stockFills.length} slices_placed=${plan.length - remaining.length}/${plan.length}`);
+    for (const o of tagged) console.log(`  ${o.client_order_id} ${o.symbol} status=${o.status} filled_qty=${o.filled_qty}`);
+    return;
+  }
   if (dryRun) { console.log('dry-run: no orders placed.'); return; }
   if (!stock?.takes_market_orders) {
     throw new Error(`Stock market orders not open (session=${stock?.session}); refusing to place outside regular hours. Next open ${stock?.next_open ?? 'unknown'}.`);
